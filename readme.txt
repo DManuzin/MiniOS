@@ -1,3 +1,13 @@
+Минимальная RTOS с защитой от инверсии приоритетов.
+Поддержка Cortex-M
+
+Проект собран: 
+
+Atollic TrueSTUDIO® for STM32, Built on Eclipse Neon.1a.
+Version: 9.3.0 
+Build id: 20190212-0734
+
+
 todo упорядочить процедуры для scheduler, process, service
 
 OSDY_16

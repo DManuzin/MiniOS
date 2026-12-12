@@ -59,7 +59,7 @@ typedef void (*cb_system_timer_t) ();
 #define os_STACK_DEFAULT_PATTERN    ((stack_item_t)0xABBABAABUL)
 
 //Процесс запущен
-#define OS_FLAG_ACTIVE  (0x80)
+#define OS_FLAG_ACTIVE  (0x40)
 
 #define OS_DPRIO_STUB   (0x20)    //заглушка для dprio
 

@@ -4,10 +4,6 @@
 #include "stdint.h"
 
 
-#ifdef __cplusplus
-	extern "C" {
-#endif
-
 #ifndef INLINE
 #define INLINE      __attribute__((__always_inline__)) inline
 #endif
@@ -38,6 +34,11 @@
 
 #ifndef ALIGN_SIZE
 #define ALIGN_SIZE(size, N) (((size) + N - 1U) & ~(N-1U))
+#endif
+
+
+#ifdef __cplusplus
+	extern "C" {
 #endif
 
 extern NORETURN void Error_Handler(void);

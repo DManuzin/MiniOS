@@ -46,10 +46,10 @@
     INLINE os_mutex_t*      os_get_mutex(uint_fast8_t id)   { return &os_mutex_arr[id]; }
     INLINE uint_fast8_t     os_is_running() { return (os_kernel.CurProcessID != INVALID_PROCESS_ID) ? 1 : 0; }
 
-    //Установить динамический приоритет процессу
+    //РЈСЃС‚Р°РЅРѕРІРёС‚СЊ РґРёРЅР°РјРёС‡РµСЃРєРёР№ РїСЂРёРѕСЂРёС‚РµС‚ РїСЂРѕС†РµСЃСЃСѓ
     INLINE void os_set_dprio(proc_id_t pr, proc_prio_t prio)
     {
-        OS_ASSERT(prio <= pr); //динамический приоритет можно установить только выше натурального
+        OS_ASSERT(prio <= pr); //РґРёРЅР°РјРёС‡РµСЃРєРёР№ РїСЂРёРѕСЂРёС‚РµС‚ РјРѕР¶РЅРѕ СѓСЃС‚Р°РЅРѕРІРёС‚СЊ С‚РѕР»СЊРєРѕ РІС‹С€Рµ РЅР°С‚СѓСЂР°Р»СЊРЅРѕРіРѕ
         proc_tag_t tag = READ_BIT(os_kernel.dReadyMap, os_dprio_tag(pr));
         os_kernel.prio2pr[pr]   = OS_DPRIO_STUB;
         os_kernel.pr2prio[prio] = OS_DPRIO_STUB;
@@ -64,7 +64,7 @@
 
     INLINE int os_compare_time(os_timeout_t a, os_timeout_t b)
     {
-        //сравнение в кольце вычетов зависит от размера операндов
+        //СЃСЂР°РІРЅРµРЅРёРµ РІ РєРѕР»СЊС†Рµ РІС‹С‡РµС‚РѕРІ Р·Р°РІРёСЃРёС‚ РѕС‚ СЂР°Р·РјРµСЂР° РѕРїРµСЂР°РЅРґРѕРІ
         if (sizeof(os_timeout_t) == 2) {
             return (int16_t)(a - b);
         }

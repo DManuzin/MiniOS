@@ -12,7 +12,7 @@ int os_service_co_await(volatile proc_list_t* waiters_map)
     os_scheduler();
 
     if (READ_BIT(os_kernel.SVisorMap, prTag)) {
-        // режим супервизора (time out, wake up, terminate)
+        // СЂРµР¶РёРј СЃСѓРїРµСЂРІРёР·РѕСЂР° (time out, wake up, terminate)
         CLEAR_BIT(os_kernel.SVisorMap, prTag);
         CLEAR_BIT(os_kernel.timerMap, prTag);
     #if OS_PROCESS_RESTART_ENABLE == 1
@@ -66,7 +66,7 @@ static proc_list_t os_get_best_path(proc_id_t node, proc_list_t cur_path)
             proc_tag_t tag = os_process_tag(node);
             SET_BIT(cur_path, tag);
             CLEAR_BIT(node_link, tag);
-            proc_list_t rv = os_get_best_path(node, cur_path); //рекурсия
+            proc_list_t rv = os_get_best_path(node, cur_path); //СЂРµРєСѓСЂСЃРёСЏ
             if (best_path < rv) {
                 best_path = rv;
             }
@@ -75,9 +75,9 @@ static proc_list_t os_get_best_path(proc_id_t node, proc_list_t cur_path)
     return best_path;
 }
 
-//найти "лучший" путь по дереву ожидания
-//лучший путь это цепочка узлов от корня до одного из конечных узлов, содержащий процесс с максимальным приоритетом
-//выполняем обход по дереву (LRN), при достижении конечного узла фиксируем лучший путь
+//РЅР°Р№С‚Рё "Р»СѓС‡С€РёР№" РїСѓС‚СЊ РїРѕ РґРµСЂРµРІСѓ РѕР¶РёРґР°РЅРёСЏ
+//Р»СѓС‡С€РёР№ РїСѓС‚СЊ СЌС‚Рѕ С†РµРїРѕС‡РєР° СѓР·Р»РѕРІ РѕС‚ РєРѕСЂРЅСЏ РґРѕ РѕРґРЅРѕРіРѕ РёР· РєРѕРЅРµС‡РЅС‹С… СѓР·Р»РѕРІ, СЃРѕРґРµСЂР¶Р°С‰РёР№ РїСЂРѕС†РµСЃСЃ СЃ РјР°РєСЃРёРјР°Р»СЊРЅС‹Рј РїСЂРёРѕСЂРёС‚РµС‚РѕРј
+//РІС‹РїРѕР»РЅСЏРµРј РѕР±С…РѕРґ РїРѕ РґРµСЂРµРІСѓ (LRN), РїСЂРё РґРѕСЃС‚РёР¶РµРЅРёРё РєРѕРЅРµС‡РЅРѕРіРѕ СѓР·Р»Р° С„РёРєСЃРёСЂСѓРµРј Р»СѓС‡С€РёР№ РїСѓС‚СЊ
 proc_list_t os_get_resume_path(proc_list_t wait)
 {
     proc_list_t best_path = 0;
@@ -97,8 +97,8 @@ proc_list_t os_get_resume_path(proc_list_t wait)
 
 void os_service_resume_all(proc_list_t volatile * waiters_map)
 {
-    //Процесс мог отскочить по таймауту, тогда он присутствует и в dReadyMap и в waiters_map
-    //os_service_co_await сбросит лишний бит, но сейчас он нужен для формирования результата os_service_co_await
+    //РџСЂРѕС†РµСЃСЃ РјРѕРі РѕС‚СЃРєРѕС‡РёС‚СЊ РїРѕ С‚Р°Р№РјР°СѓС‚Сѓ, С‚РѕРіРґР° РѕРЅ РїСЂРёСЃСѓС‚СЃС‚РІСѓРµС‚ Рё РІ dReadyMap Рё РІ waiters_map
+    //os_service_co_await СЃР±СЂРѕСЃРёС‚ Р»РёС€РЅРёР№ Р±РёС‚, РЅРѕ СЃРµР№С‡Р°СЃ РѕРЅ РЅСѓР¶РµРЅ РґР»СЏ С„РѕСЂРјРёСЂРѕРІР°РЅРёСЏ СЂРµР·СѓР»СЊС‚Р°С‚Р° os_service_co_await
 
     int do_sched = 0;
     proc_id_t pr;
@@ -121,22 +121,22 @@ void os_service_resume_all(proc_list_t volatile * waiters_map)
 }
 
 //--------------------------------------------------------------------------
-//  активировать процесс из списка ожидания
+//  Р°РєС‚РёРІРёСЂРѕРІР°С‚СЊ РїСЂРѕС†РµСЃСЃ РёР· СЃРїРёСЃРєР° РѕР¶РёРґР°РЅРёСЏ
 //
 void os_service_resume_next_ready (volatile proc_list_t* waiters_map)
 {
     proc_list_t wait = *waiters_map;
     if (wait) {
-        //вычислить лучший путь в дереве ожидания
+        //РІС‹С‡РёСЃР»РёС‚СЊ Р»СѓС‡С€РёР№ РїСѓС‚СЊ РІ РґРµСЂРµРІРµ РѕР¶РёРґР°РЅРёСЏ
         proc_list_t path = os_get_resume_path(wait);
         OS_ASSERT(wait & path);
 
-        //следующий к запуску процесс лежит на пересечении лучшего пути и списка ожидания
+        //СЃР»РµРґСѓСЋС‰РёР№ Рє Р·Р°РїСѓСЃРєСѓ РїСЂРѕС†РµСЃСЃ Р»РµР¶РёС‚ РЅР° РїРµСЂРµСЃРµС‡РµРЅРёРё Р»СѓС‡С€РµРіРѕ РїСѓС‚Рё Рё СЃРїРёСЃРєР° РѕР¶РёРґР°РЅРёСЏ
         proc_id_t next_pr = os_highest_prio(wait & path);
-        CLEAR_BIT(*waiters_map, os_process_tag(next_pr)); //удалим из списка ожидания
+        CLEAR_BIT(*waiters_map, os_process_tag(next_pr)); //СѓРґР°Р»РёРј РёР· СЃРїРёСЃРєР° РѕР¶РёРґР°РЅРёСЏ
 
-        //перевод процесса next_pr в активное состояние (изъять из области ожидания)
-        //Внимание! приоритет процесса определяется по старшему биту "лучшего пути"
+        //РїРµСЂРµРІРѕРґ РїСЂРѕС†РµСЃСЃР° next_pr РІ Р°РєС‚РёРІРЅРѕРµ СЃРѕСЃС‚РѕСЏРЅРёРµ (РёР·СЉСЏС‚СЊ РёР· РѕР±Р»Р°СЃС‚Рё РѕР¶РёРґР°РЅРёСЏ)
+        //Р’РЅРёРјР°РЅРёРµ! РїСЂРёРѕСЂРёС‚РµС‚ РїСЂРѕС†РµСЃСЃР° РѕРїСЂРµРґРµР»СЏРµС‚СЃСЏ РїРѕ СЃС‚Р°СЂС€РµРјСѓ Р±РёС‚Сѓ "Р»СѓС‡С€РµРіРѕ РїСѓС‚Рё"
         proc_id_t hi_prio = os_highest_prio(path);
         os_set_dprio(next_pr, hi_prio);
         SET_BIT(os_kernel.dReadyMap, os_process_tag(hi_prio));

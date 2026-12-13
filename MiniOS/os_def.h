@@ -58,10 +58,10 @@ typedef void (*cb_system_timer_t) ();
 #define os_WaitForever              ((((os_timeout_t)0xFFFFFFFFu) >> 1) + 1)
 #define os_STACK_DEFAULT_PATTERN    ((stack_item_t)0xABBABAABUL)
 
-//Процесс запущен
+//РџСЂРѕС†РµСЃСЃ Р·Р°РїСѓС‰РµРЅ
 #define OS_FLAG_ACTIVE  (0x80)
 
-#define OS_DPRIO_STUB   (0x20)    //заглушка для dprio
+#define OS_DPRIO_STUB   (0x20)    //Р·Р°РіР»СѓС€РєР° РґР»СЏ dprio
 
 //------------------------------------------------------------------------------
 //
@@ -81,8 +81,8 @@ typedef struct os_mutex_t
 
 typedef struct os_process_t
 {
-    //размер структуры фиксирован (4 * 4 байт), это важно для оптимизации.
-    //поля process_exec, process_leak вынесены в os_kernel_t для сохранения нужного размера
+    //СЂР°Р·РјРµСЂ СЃС‚СЂСѓРєС‚СѓСЂС‹ С„РёРєСЃРёСЂРѕРІР°РЅ (4 * 4 Р±Р°Р№С‚), СЌС‚Рѕ РІР°Р¶РЅРѕ РґР»СЏ РѕРїС‚РёРјРёР·Р°С†РёРё.
+    //РїРѕР»СЏ process_exec, process_leak РІС‹РЅРµСЃРµРЅС‹ РІ os_kernel_t РґР»СЏ СЃРѕС…СЂР°РЅРµРЅРёСЏ РЅСѓР¶РЅРѕРіРѕ СЂР°Р·РјРµСЂР°
 
     uint8_t                  proc_id;      // proc_id_t replaced with a compatible compact type
     volatile uint8_t         flag;
@@ -92,10 +92,10 @@ typedef struct os_process_t
     const char*              name;
 } os_process_t;
 
-//список ресурсов процесса
+//СЃРїРёСЃРѕРє СЂРµСЃСѓСЂСЃРѕРІ РїСЂРѕС†РµСЃСЃР°
 typedef union os_service_list_t
 {
-    volatile uint32_t    all;       //можно расширить до uint64_t
+    volatile uint32_t    all;       //РјРѕР¶РЅРѕ СЂР°СЃС€РёСЂРёС‚СЊ РґРѕ uint64_t
     volatile uint8_t     list[4];
 } os_service_list_t;
 

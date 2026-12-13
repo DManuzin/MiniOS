@@ -180,7 +180,7 @@ static NORETURN void cb_proc8(void* arg)
     printf("Test 5.1 start\n");
     test_build(1);
 
-    //отпустить mtx3
+    //РѕС‚РїСѓСЃС‚РёС‚СЊ mtx3
     cmd(&q4, st_unlock_mtx3);
     ASSERT(mtx3->owner == 7);
     ASSERT(mtx3->ProcessMap == (tag3));
@@ -197,7 +197,7 @@ static NORETURN void cb_proc8(void* arg)
     printf("Test 5.1 finish\n");
 
     //=============================================================================
-    // Проверка терминации процесса на сложном дереве зависимостей
+    // РџСЂРѕРІРµСЂРєР° С‚РµСЂРјРёРЅР°С†РёРё РїСЂРѕС†РµСЃСЃР° РЅР° СЃР»РѕР¶РЅРѕРј РґРµСЂРµРІРµ Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№
     printf("Test 5.2 start\n");
     restart_proc();
     test_build(2);
@@ -217,10 +217,10 @@ static NORETURN void cb_proc8(void* arg)
 #endif
 
     //=================================================================================
-    // Проверка таймаута os_mutex_lock на сложной структуре
+    // РџСЂРѕРІРµСЂРєР° С‚Р°Р№РјР°СѓС‚Р° os_mutex_lock РЅР° СЃР»РѕР¶РЅРѕР№ СЃС‚СЂСѓРєС‚СѓСЂРµ
     printf("Test 5.3 start\n");
     restart_proc();
-    test_build(3);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 5
+    test_build(3);  //pr7 Р·Р°С…РІР°С‚ mtx3 СЃ С‚Р°Р№РјР°СѓС‚РѕРј 2; pr1 Р·Р°С…РІР°С‚ mtx2 СЃ С‚Р°Р№РјР°СѓС‚РѕРј 5
 
     ASSERT(os_kernel.pr2prio[4] == 1);
     ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);
@@ -274,11 +274,11 @@ static NORETURN void cb_proc8(void* arg)
     printf("Test 5.3 finish\n");
 
     //=================================================================================
-    // Проверка таймаута os_mutex_lock на сложной структуре. Одновременное срабатывание таймеров
+    // РџСЂРѕРІРµСЂРєР° С‚Р°Р№РјР°СѓС‚Р° os_mutex_lock РЅР° СЃР»РѕР¶РЅРѕР№ СЃС‚СЂСѓРєС‚СѓСЂРµ. РћРґРЅРѕРІСЂРµРјРµРЅРЅРѕРµ СЃСЂР°Р±Р°С‚С‹РІР°РЅРёРµ С‚Р°Р№РјРµСЂРѕРІ
     printf("Test 5.4 start\n");
     restart_proc();
     os_sleep(1);
-    test_build(4);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 2; ; pr3 захват mtx1 с таймаутом 2
+    test_build(4);  //pr7 Р·Р°С…РІР°С‚ mtx3 СЃ С‚Р°Р№РјР°СѓС‚РѕРј 2; pr1 Р·Р°С…РІР°С‚ mtx2 СЃ С‚Р°Р№РјР°СѓС‚РѕРј 2; ; pr3 Р·Р°С…РІР°С‚ mtx1 СЃ С‚Р°Р№РјР°СѓС‚РѕРј 2
 
     ASSERT(os_kernel.pr2prio[4] == 1);
     ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);

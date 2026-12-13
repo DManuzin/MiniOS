@@ -2,11 +2,11 @@
 #include "os_service.h"
 
 /*
- *      Мутексы алоцированы статически, размер массива до 255
- *      Ограничение связано с тем, что mutex_id имеет тип uint8_t.
- *      Процесс ведет учет захваченных мутексов в своем локальном списке os_process_t::mtx_list
+ *      РњСѓС‚РµРєСЃС‹ Р°Р»РѕС†РёСЂРѕРІР°РЅС‹ СЃС‚Р°С‚РёС‡РµСЃРєРё, СЂР°Р·РјРµСЂ РјР°СЃСЃРёРІР° РґРѕ 255
+ *      РћРіСЂР°РЅРёС‡РµРЅРёРµ СЃРІСЏР·Р°РЅРѕ СЃ С‚РµРј, С‡С‚Рѕ mutex_id РёРјРµРµС‚ С‚РёРї uint8_t.
+ *      РџСЂРѕС†РµСЃСЃ РІРµРґРµС‚ СѓС‡РµС‚ Р·Р°С…РІР°С‡РµРЅРЅС‹С… РјСѓС‚РµРєСЃРѕРІ РІ СЃРІРѕРµРј Р»РѕРєР°Р»СЊРЅРѕРј СЃРїРёСЃРєРµ os_process_t::mtx_list
  *
- *      Мутекс 0 является заглушкой. Смысл в том, что его список ожидания всегда пустой
+ *      РњСѓС‚РµРєСЃ 0 СЏРІР»СЏРµС‚СЃСЏ Р·Р°РіР»СѓС€РєРѕР№. РЎРјС‹СЃР» РІ С‚РѕРј, С‡С‚Рѕ РµРіРѕ СЃРїРёСЃРѕРє РѕР¶РёРґР°РЅРёСЏ РІСЃРµРіРґР° РїСѓСЃС‚РѕР№
  */
 
 os_mutex_t  os_mutex_arr[OS_MUTEX_COUNT];
@@ -17,7 +17,7 @@ os_mutex_t* os_mutex_ctor(uint_fast8_t recursive)
     static uint_fast8_t    mutex_idx = 0;
 
     if (mutex_idx >= OS_MUTEX_COUNT) {
-        Error_Handler();        //переполнение таблицы мутексов
+        Error_Handler();        //РїРµСЂРµРїРѕР»РЅРµРЅРёРµ С‚Р°Р±Р»РёС†С‹ РјСѓС‚РµРєСЃРѕРІ
         return NULL;
     }
 
@@ -61,7 +61,7 @@ uint_fast8_t os_mutex_lock(os_mutex_t* mx, os_timeout_t timeout)
     OS_ASSERT(os_kernel.pr2prio[os_cur_process_id()] != OS_DPRIO_STUB);
     OS_ASSERT(os_kernel.pr2prio[mx->owner] != OS_DPRIO_STUB);
 
-    //перевод входящего процесса в состояние ожидания
+    //РїРµСЂРµРІРѕРґ РІС…РѕРґСЏС‰РµРіРѕ РїСЂРѕС†РµСЃСЃР° РІ СЃРѕСЃС‚РѕСЏРЅРёРµ РѕР¶РёРґР°РЅРёСЏ
     CLEAR_BIT(os_kernel.dReadyMap, os_dprio_tag(os_kernel.CurProcessID));
 
     proc_id_t aprio = os_kernel.pr2prio[os_cur_process_id()];
@@ -71,7 +71,7 @@ uint_fast8_t os_mutex_lock(os_mutex_t* mx, os_timeout_t timeout)
     os_kernel.prio2pr[os_cur_process_id()] = OS_DPRIO_STUB;
     os_kernel.prio2pr[aprio] = OS_DPRIO_STUB;
 
-    //возможно, приоритет процесса mx->owner нужно поднять
+    //РІРѕР·РјРѕР¶РЅРѕ, РїСЂРёРѕСЂРёС‚РµС‚ РїСЂРѕС†РµСЃСЃР° mx->owner РЅСѓР¶РЅРѕ РїРѕРґРЅСЏС‚СЊ
     if (os_kernel.pr2prio[mx->owner] > aprio) {
         os_set_dprio(mx->owner, aprio);
     }
@@ -79,26 +79,26 @@ uint_fast8_t os_mutex_lock(os_mutex_t* mx, os_timeout_t timeout)
     for (;;) {
         int err = os_service_co_await(&mx->ProcessMap);
         OS_ASSERT(mx->owner != os_cur_process_id());
-        //Важно! mx->ProcessMap не содержит в списке текущий процесс. Его уже вычеркнул os_service_co_await
+        //Р’Р°Р¶РЅРѕ! mx->ProcessMap РЅРµ СЃРѕРґРµСЂР¶РёС‚ РІ СЃРїРёСЃРєРµ С‚РµРєСѓС‰РёР№ РїСЂРѕС†РµСЃСЃ. Р•РіРѕ СѓР¶Рµ РІС‹С‡РµСЂРєРЅСѓР» os_service_co_await
         OS_ASSERT(READ_BIT(mx->ProcessMap, os_process_tag(os_cur_process_id())) == 0);
 
         if (err) {
-            //В данной точке мы ждем через os_service_co_await доступности мутекса. Из этого следует:
-            //  1) Текущий процесс не является владельцем мутекса, так как он его ждет.
-            //  2) Если была подмена приоритета на наш процесс, то os_kernel.pr2prio[mx->owner] == os_cur_process_id()
+            //Р’ РґР°РЅРЅРѕР№ С‚РѕС‡РєРµ РјС‹ Р¶РґРµРј С‡РµСЂРµР· os_service_co_await РґРѕСЃС‚СѓРїРЅРѕСЃС‚Рё РјСѓС‚РµРєСЃР°. РР· СЌС‚РѕРіРѕ СЃР»РµРґСѓРµС‚:
+            //  1) РўРµРєСѓС‰РёР№ РїСЂРѕС†РµСЃСЃ РЅРµ СЏРІР»СЏРµС‚СЃСЏ РІР»Р°РґРµР»СЊС†РµРј РјСѓС‚РµРєСЃР°, С‚Р°Рє РєР°Рє РѕРЅ РµРіРѕ Р¶РґРµС‚.
+            //  2) Р•СЃР»Рё Р±С‹Р»Р° РїРѕРґРјРµРЅР° РїСЂРёРѕСЂРёС‚РµС‚Р° РЅР° РЅР°С€ РїСЂРѕС†РµСЃСЃ, С‚Рѕ os_kernel.pr2prio[mx->owner] == os_cur_process_id()
             if (os_kernel.pr2prio[mx->owner] == os_cur_process_id()) {
-                //При расчете нового приоритета производим оценку дерева в широком смысле,
-                //т.е. все захваченные ресурсы корневого процесса участвуют в формировании нового приоритета.
-                //Важно! mx->ProcessMap не содержит в списке текущий процесс. Его уже вычеркнул os_service_co_await
-                // смотри выше. OS_ASSERT(READ_BIT(mx->ProcessMap, os_process_tag(os_cur_process_id())) == 0);
+                //РџСЂРё СЂР°СЃС‡РµС‚Рµ РЅРѕРІРѕРіРѕ РїСЂРёРѕСЂРёС‚РµС‚Р° РїСЂРѕРёР·РІРѕРґРёРј РѕС†РµРЅРєСѓ РґРµСЂРµРІР° РІ С€РёСЂРѕРєРѕРј СЃРјС‹СЃР»Рµ,
+                //С‚.Рµ. РІСЃРµ Р·Р°С…РІР°С‡РµРЅРЅС‹Рµ СЂРµСЃСѓСЂСЃС‹ РєРѕСЂРЅРµРІРѕРіРѕ РїСЂРѕС†РµСЃСЃР° СѓС‡Р°СЃС‚РІСѓСЋС‚ РІ С„РѕСЂРјРёСЂРѕРІР°РЅРёРё РЅРѕРІРѕРіРѕ РїСЂРёРѕСЂРёС‚РµС‚Р°.
+                //Р’Р°Р¶РЅРѕ! mx->ProcessMap РЅРµ СЃРѕРґРµСЂР¶РёС‚ РІ СЃРїРёСЃРєРµ С‚РµРєСѓС‰РёР№ РїСЂРѕС†РµСЃСЃ. Р•РіРѕ СѓР¶Рµ РІС‹С‡РµСЂРєРЅСѓР» os_service_co_await
+                // СЃРјРѕС‚СЂРё РІС‹С€Рµ. OS_ASSERT(READ_BIT(mx->ProcessMap, os_process_tag(os_cur_process_id())) == 0);
 
                 proc_list_t path = os_get_resume_path(os_process_tag(mx->owner));
                 OS_ASSERT(path & os_process_tag(mx->owner));
                 os_set_dprio(mx->owner, os_highest_prio(path));
             }
-            //Важно! os_service_co_await вычеркнул текущий процесс из списка ожидания сервиса,
-            //и дерево зависимостей разделилось на два отдельных дерева. Верхнее дерево уже пересчитали (см. код выше)
-            //Текущий процесс стал корнем нижнего дерева, выводим процесс из состояния ожидания и рассчитываем его приоритет.
+            //Р’Р°Р¶РЅРѕ! os_service_co_await РІС‹С‡РµСЂРєРЅСѓР» С‚РµРєСѓС‰РёР№ РїСЂРѕС†РµСЃСЃ РёР· СЃРїРёСЃРєР° РѕР¶РёРґР°РЅРёСЏ СЃРµСЂРІРёСЃР°,
+            //Рё РґРµСЂРµРІРѕ Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ СЂР°Р·РґРµР»РёР»РѕСЃСЊ РЅР° РґРІР° РѕС‚РґРµР»СЊРЅС‹С… РґРµСЂРµРІР°. Р’РµСЂС…РЅРµРµ РґРµСЂРµРІРѕ СѓР¶Рµ РїРµСЂРµСЃС‡РёС‚Р°Р»Рё (СЃРј. РєРѕРґ РІС‹С€Рµ)
+            //РўРµРєСѓС‰РёР№ РїСЂРѕС†РµСЃСЃ СЃС‚Р°Р» РєРѕСЂРЅРµРј РЅРёР¶РЅРµРіРѕ РґРµСЂРµРІР°, РІС‹РІРѕРґРёРј РїСЂРѕС†РµСЃСЃ РёР· СЃРѕСЃС‚РѕСЏРЅРёСЏ РѕР¶РёРґР°РЅРёСЏ Рё СЂР°СЃСЃС‡РёС‚С‹РІР°РµРј РµРіРѕ РїСЂРёРѕСЂРёС‚РµС‚.
             proc_list_t path = os_get_resume_path(os_process_tag(os_cur_process_id()));
             os_set_dprio(os_cur_process_id(), os_highest_prio(path));
             os_service_finaly_err(err);
@@ -106,7 +106,7 @@ uint_fast8_t os_mutex_lock(os_mutex_t* mx, os_timeout_t timeout)
         }
 
         if (mx->owner == INVALID_PROCESS_ID) {
-            //процесс вышел из состояния ожидания по естественным причинам
+            //РїСЂРѕС†РµСЃСЃ РІС‹С€РµР» РёР· СЃРѕСЃС‚РѕСЏРЅРёСЏ РѕР¶РёРґР°РЅРёСЏ РїРѕ РµСЃС‚РµСЃС‚РІРµРЅРЅС‹Рј РїСЂРёС‡РёРЅР°Рј
             os_internal_delTimer(os_cur_process_id());
             goto lb_enter;
         }
@@ -122,7 +122,7 @@ lb_enter:
         else if (ids[2] == 0) ids[2] = mx->mutex_id;
         else if (ids[1] == 0) ids[1] = mx->mutex_id;
         else if (ids[0] == 0) ids[0] = mx->mutex_id;
-        else Error_Handler();  //Список мутексов процесса переполнился
+        else Error_Handler();  //РЎРїРёСЃРѕРє РјСѓС‚РµРєСЃРѕРІ РїСЂРѕС†РµСЃСЃР° РїРµСЂРµРїРѕР»РЅРёР»СЃСЏ
     }
     mx->owner = os_cur_process_id();
 
@@ -144,7 +144,7 @@ void os_mutex_unlock(os_mutex_t* mx)
 
     if (mx->owner == os_cur_process_id()) {
         if (--mx->count == 0 && mx->owner != INVALID_PROCESS_ID) {
-            //вычеркнуть мутекс из списка ресурсов процесса
+            //РІС‹С‡РµСЂРєРЅСѓС‚СЊ РјСѓС‚РµРєСЃ РёР· СЃРїРёСЃРєР° СЂРµСЃСѓСЂСЃРѕРІ РїСЂРѕС†РµСЃСЃР°
             uint8_t* ids = (uint8_t*) &os_kernel.serv[os_cur_process_id()].list[0];
                  if (ids[3] == mx->mutex_id) ids[3] = 0;
             else if (ids[2] == mx->mutex_id) ids[2] = 0;
@@ -152,10 +152,10 @@ void os_mutex_unlock(os_mutex_t* mx)
             else { OS_ASSERT(ids[0] == mx->mutex_id); ids[0] = 0; }
 
             if (os_kernel.pr2prio[os_kernel.CurProcessID] != OS_DPRIO_STUB) {
-                os_set_dprio(os_cur_process_id(), os_cur_process_id()); //вернуть процесс на родной приоритет
+                os_set_dprio(os_cur_process_id(), os_cur_process_id()); //РІРµСЂРЅСѓС‚СЊ РїСЂРѕС†РµСЃСЃ РЅР° СЂРѕРґРЅРѕР№ РїСЂРёРѕСЂРёС‚РµС‚
             }
-            mx->owner = INVALID_PROCESS_ID;  //освободить мутекс
-            os_service_resume_next_ready(&mx->ProcessMap); //активировать процесс из списка ожидания
+            mx->owner = INVALID_PROCESS_ID;  //РѕСЃРІРѕР±РѕРґРёС‚СЊ РјСѓС‚РµРєСЃ
+            os_service_resume_next_ready(&mx->ProcessMap); //Р°РєС‚РёРІРёСЂРѕРІР°С‚СЊ РїСЂРѕС†РµСЃСЃ РёР· СЃРїРёСЃРєР° РѕР¶РёРґР°РЅРёСЏ
         }
     }
     CritSect_leave(cs);

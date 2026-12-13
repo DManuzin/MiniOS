@@ -21,7 +21,7 @@
 //
 extern int os_service_co_await(volatile proc_list_t* waiters_map);
 
-//найти "лучший" путь по дереву ожидания
+//РЅР°Р№С‚Рё "Р»СѓС‡С€РёР№" РїСѓС‚СЊ РїРѕ РґРµСЂРµРІСѓ РѕР¶РёРґР°РЅРёСЏ
 extern proc_list_t os_get_resume_path(proc_list_t wait);
 
 //--------------------------------------------------------------------------

@@ -57,7 +57,7 @@ static void st_unlock_mtx2() { os_mutex_unlock(mtx2); }
 
 
 /*
-    тест на прерывание процесса по wake_up
+    С‚РµСЃС‚ РЅР° РїСЂРµСЂС‹РІР°РЅРёРµ РїСЂРѕС†РµСЃСЃР° РїРѕ wake_up
 
 */
 

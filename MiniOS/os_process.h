@@ -58,7 +58,7 @@ INLINE void os_system_timer_isr()
 #if OS_PROCESS_RESTART_ENABLE == 1
 INLINE NORETURN void os_process_shutdown()
 {
-    //заглушить процесс
+    //Р·Р°РіР»СѓС€РёС‚СЊ РїСЂРѕС†РµСЃСЃ
     OS_ASSERT(os_kernel.pr2prio[os_cur_process_id()] == os_cur_process_id());
     OS_ASSERT(os_kernel.prio2pr[os_cur_process_id()] == os_cur_process_id());
     CLEAR_BIT( os_kernel.dReadyMap, os_process_tag(os_cur_process_id()) );

@@ -10,6 +10,9 @@ Build id: 20190212-0734
 
 todo упорядочить процедуры для scheduler, process, service
 
+MiniOS_02
+Переход на кодировку UTF-8
+
 OSDY_16
 OSDY_15
 Оптимизация кода, рефакторинг.

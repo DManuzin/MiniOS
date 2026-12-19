@@ -19,26 +19,25 @@
 // return OS_ERR_TMO time out or wake_up
 // return OS_ERR_ABORT aborted process
 //
-extern int os_service_co_await(volatile proc_list_t* waiters_map);
+extern int os_service_co_await(volatile os_proc_list_t* waiters_map);
 
 //найти "лучший" путь по дереву ожидания
-extern proc_list_t os_get_resume_path(proc_list_t wait);
+extern os_proc_list_t os_get_resume_path(os_proc_list_t wait);
 
 //--------------------------------------------------------------------------
-extern void os_service_resume_all(proc_list_t volatile * waiters_map);
-extern void os_service_resume_next_ready (volatile proc_list_t* waiters_map);
+extern void os_service_resume_all(os_proc_list_t volatile * waiters_map);
+extern void os_service_resume_next_ready (volatile os_proc_list_t* waiters_map);
 
-INLINE void os_service_finaly_err(int err)
+INLINE void os_service_finaly_err(int err, os_proc_id_t pr)
 {
-    OS_ASSERT(os_kernel.pr2prio[os_cur_process_id()] != OS_DPRIO_STUB);
-    OS_ASSERT(os_kernel.prio2pr[os_kernel.pr2prio[os_cur_process_id()]] == os_cur_process_id());
+    OS_ASSERT(os_kernel.uplink[pr] >= OS_LINK_STUB);
 #if OS_PROCESS_RESTART_ENABLE == 1
     if (err == OS_ERR_ABORT) {
-        os_process_shutdown();
+        os_process_shutdown(pr);
         __builtin_unreachable();
     }
 #endif
-    os_set_process_ready(os_cur_process_id());
+    os_set_process_ready(pr);
     os_scheduler();
 }
 
@@ -57,10 +56,10 @@ INLINE void os_sleep(os_timeout_t timeout)
         os_internal_setTimer(os_cur_process_id(), timeout);
     }
 
-    proc_list_t waiter = 0;
+    os_proc_list_t waiter = 0;
     int err = os_service_co_await(&waiter);
     if (err) {
-        os_service_finaly_err(err);
+        os_service_finaly_err(err, os_cur_process_id());
     }
     CritSect_leave(cs);
 }
@@ -72,7 +71,7 @@ INLINE void os_sleep(os_timeout_t timeout)
 //
 typedef struct
 {
-    volatile proc_list_t   ProcessMap;
+    volatile os_proc_list_t   ProcessMap;
     volatile uint_fast8_t   value;
 } os_event_t;
 
@@ -107,7 +106,7 @@ INLINE void os_event_signal_isr(os_event_t* ev)
 //
 typedef struct
 {
-    volatile proc_list_t   ProcessMap;
+    volatile os_proc_list_t   ProcessMap;
     uint16_t	           max_count;
     volatile int16_t       value;
 } os_semaphore_t;
@@ -180,10 +179,10 @@ INLINE uint_fast16_t os_semaphore_count(const os_semaphore_t* sm)
 //
 extern os_mutex_t* os_mutex_ctor(uint_fast8_t recursive);
 
-INLINE proc_id_t os_mutex_owner(const os_mutex_t* mx)
+INLINE os_proc_id_t os_mutex_owner(const os_mutex_t* mx)
 {
 	CritSect_t cs = CritSect_enter();
-	proc_id_t result = mx->owner;
+	os_proc_id_t result = mx->owner;
 	CritSect_leave(cs);
 	return result;
 }
@@ -209,8 +208,8 @@ INLINE void os_mutex_unlock_isr(os_mutex_t* mx)
 //
 typedef struct
 {
-    volatile proc_list_t ProducersProcessMap;
-    volatile proc_list_t ConsumersProcessMap;
+    volatile os_proc_list_t ProducersProcessMap;
+    volatile os_proc_list_t ConsumersProcessMap;
     RingBuffer_t* m_buf;
 } os_queue_t;
 
@@ -262,14 +261,6 @@ INLINE uint_fast8_t os_queue_pop_isr(os_queue_t* qu, void* item, os_timeout_t ti
     OS_ASSERT(os_kernel.ISR_NestCount);
     return os_queue_pop(qu, item, timeout);
 }
-
-
-__attribute__((constructor))
-static void os_process_module() {
-    extern void os_process_module_();
-    os_process_module_();
-}
-
 
 #ifdef __cplusplus
 	}

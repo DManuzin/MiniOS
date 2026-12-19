@@ -27,33 +27,30 @@
 #define ALIGN_SIZE(size, N) (((size) + N - 1U) & ~(N-1U))
 #endif
 
-    extern os_kernel_t              os_kernel;
-    extern os_process_t             os_process_tbl[OS_PROCESS_COUNT + 1];
-    extern os_mutex_t               os_mutex_arr[];
+    extern os_kernel_t      os_kernel;
+    extern os_process_t     os_process_tbl[OS_PROCESS_COUNT + 1];
+    extern os_mutex_t       os_mutex_arr[];
 
     INLINE uint32_t         os_now() { return os_kernel.tickCount; }
-    extern void             os_run(proc_id_t start);
-
-    INLINE os_process_t*    os_get_process(proc_id_t pid)   { return &os_process_tbl[pid]; }
-    INLINE os_process_t*    os_cur_process()                { return os_get_process( os_kernel.CurProcessID ); }
-    INLINE proc_id_t        os_cur_process_id()             { return os_kernel.CurProcessID; }
-    #define                 os_process_tag(pr)              ((proc_tag_t) (0x80000000UL >> pr))
-    INLINE proc_id_t        os_highest_prio(proc_list_t pm) { return __builtin_clz(pm); }
-    INLINE proc_tag_t       os_dprio_tag(proc_id_t pr)      { return os_process_tag(os_kernel.pr2prio[pr]); }
-    INLINE void             os_set_process_ready  (const proc_id_t pr)  { OS_ASSERT(pr < OS_PROCESS_COUNT && os_kernel.pr2prio[pr] < OS_PROCESS_COUNT); SET_BIT( os_kernel.dReadyMap, os_dprio_tag(pr) ); }
-    INLINE void             os_set_process_unready(const proc_id_t pr)  { OS_ASSERT(pr < OS_PROCESS_COUNT && os_kernel.pr2prio[pr] < OS_PROCESS_COUNT); CLEAR_BIT( os_kernel.dReadyMap, os_dprio_tag(pr) ); }
-
-    INLINE os_mutex_t*      os_get_mutex(uint_fast8_t id)   { return &os_mutex_arr[id]; }
-    INLINE uint_fast8_t     os_is_running() { return (os_kernel.CurProcessID != INVALID_PROCESS_ID) ? 1 : 0; }
+    extern void             os_run(os_proc_id_t start);
+    INLINE os_process_t*    os_get_process(os_proc_id_t pid)   { return &os_process_tbl[pid]; }
+    INLINE os_process_t*    os_cur_process()                   { return os_get_process( os_kernel.CurProcessID ); }
+    INLINE os_proc_id_t     os_cur_process_id()                { return os_kernel.CurProcessID; }
+    #define                 os_process_tag(pr)                 ((os_proc_tag_t) (0x80000000UL >> pr))
+    INLINE os_proc_id_t     os_highest_prio(os_proc_list_t pm) { return __builtin_clz(pm); }
+    INLINE os_proc_tag_t    os_dprio_tag(os_proc_id_t pr)      { return os_process_tag(os_kernel.pr2prio[pr]); }
+    INLINE void             os_set_process_ready  (const os_proc_id_t pr)  { OS_ASSERT(pr < OS_PROCESS_COUNT && os_kernel.pr2prio[pr] < OS_PROCESS_COUNT); SET_BIT( os_kernel.dReadyMap, os_dprio_tag(pr) ); }
+    INLINE void             os_set_process_unready(const os_proc_id_t pr)  { OS_ASSERT(pr < OS_PROCESS_COUNT && os_kernel.pr2prio[pr] < OS_PROCESS_COUNT); CLEAR_BIT( os_kernel.dReadyMap, os_dprio_tag(pr) ); }
+    INLINE os_mutex_t*      os_get_mutex(uint_fast8_t id) { return &os_mutex_arr[id]; }
+    INLINE uint_fast8_t     os_is_running() { return (os_kernel.CurProcessID != OS_INVALID_PROCESS_ID) ? 1 : 0; }
 
     //Установить динамический приоритет процессу
-    INLINE void os_set_dprio(proc_id_t pr, proc_prio_t prio)
+    INLINE void os_set_dprio(os_proc_id_t pr, os_proc_prio_t prio)
     {
         OS_ASSERT(prio <= pr); //динамический приоритет можно установить только выше натурального
-        proc_tag_t tag = READ_BIT(os_kernel.dReadyMap, os_dprio_tag(pr));
-        os_kernel.prio2pr[pr]   = OS_DPRIO_STUB;
-        os_kernel.pr2prio[prio] = OS_DPRIO_STUB;
+        OS_ASSERT(os_kernel.uplink[pr] == OS_LINK_STUB);
 
+        os_proc_tag_t tag = READ_BIT(os_kernel.dReadyMap, os_dprio_tag(pr));
         os_kernel.prio2pr[prio] = pr;
         os_kernel.pr2prio[pr] = prio;
         if (tag) {
@@ -85,7 +82,7 @@
 
     INLINE void os_sched_isr()
     {
-        proc_id_t next;
+        os_proc_id_t next;
         next = (os_kernel.SVisorMap) ? os_highest_prio(os_kernel.SVisorMap)
                                      : os_kernel.prio2pr[os_highest_prio(os_kernel.dReadyMap)];
         if (next != os_kernel.CurProcessID) {

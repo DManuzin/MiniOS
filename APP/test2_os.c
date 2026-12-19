@@ -8,14 +8,14 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 
 
-static proc_list_t prio0 = os_process_tag(0);
-static proc_list_t prio1 = os_process_tag(1);
-static proc_list_t prio2 = os_process_tag(2);
-static proc_list_t prio3 = os_process_tag(3);
-static proc_list_t prio4 = os_process_tag(4);
-static proc_list_t prio5 = os_process_tag(5);
-static proc_list_t prio6 = os_process_tag(6);
-static proc_list_t prio7 = os_process_tag(7);
+static os_proc_list_t prio0 = os_process_tag(0);
+static os_proc_list_t prio1 = os_process_tag(1);
+static os_proc_list_t prio2 = os_process_tag(2);
+static os_proc_list_t prio3 = os_process_tag(3);
+static os_proc_list_t prio4 = os_process_tag(4);
+static os_proc_list_t prio5 = os_process_tag(5);
+static os_proc_list_t prio6 = os_process_tag(6);
+static os_proc_list_t prio7 = os_process_tag(7);
 
 static os_queue_t  q0;
 static os_queue_t  q1;
@@ -71,13 +71,13 @@ static NORETURN void cb_proc6(void* arg)
     os_sleep(1);
     ASSERT(mtx2->owner = 5);
     ASSERT(os_kernel.pr2prio[5] == 5);
-    ASSERT(os_kernel.pr2prio[7] == 32);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
     printf("-- pr7 wait mtx2\n");
 
     cmd(&q5, st_unlock_mtx2);
     ASSERT(os_kernel.pr2prio[5] == 5);
     ASSERT(os_kernel.pr2prio[7] == 7);
-    ASSERT(mtx2->owner = INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner = OS_INVALID_PROCESS_ID);
     printf("-- pr5 unlock, pr7 ready and blocked active pr6. mtx2 not locked\n");
 
     os_sleep(1);
@@ -88,7 +88,7 @@ static NORETURN void cb_proc6(void* arg)
 
     cmd(&q5, st_lock_mtx2);
     ASSERT(mtx2->owner == 7);
-    ASSERT(os_kernel.pr2prio[5] == 32);
+    ASSERT(os_kernel.uplink[5] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[7] == 5);
     printf("-- pr5 wait mtx2\n");
 
@@ -97,7 +97,7 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q5, st_unlock_mtx2);
     ASSERT(os_kernel.pr2prio[5] == 5);
     ASSERT(os_kernel.pr2prio[7] == 7);
-    ASSERT(mtx2->owner = INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner = OS_INVALID_PROCESS_ID);
 
     printf("Test2 finish\n");
     printf("Stop\n");

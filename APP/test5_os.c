@@ -8,15 +8,15 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 
 
-static proc_list_t tag0 = os_process_tag(0);
-static proc_list_t tag1 = os_process_tag(1);
-static proc_list_t tag2 = os_process_tag(2);
-static proc_list_t tag3 = os_process_tag(3);
-static proc_list_t tag4 = os_process_tag(4);
-static proc_list_t tag5 = os_process_tag(5);
-static proc_list_t tag6 = os_process_tag(6);
-static proc_list_t tag7 = os_process_tag(7);
-static proc_list_t tag8 = os_process_tag(8);
+static os_proc_list_t tag0 = os_process_tag(0);
+static os_proc_list_t tag1 = os_process_tag(1);
+static os_proc_list_t tag2 = os_process_tag(2);
+static os_proc_list_t tag3 = os_process_tag(3);
+static os_proc_list_t tag4 = os_process_tag(4);
+static os_proc_list_t tag5 = os_process_tag(5);
+static os_proc_list_t tag6 = os_process_tag(6);
+static os_proc_list_t tag7 = os_process_tag(7);
+static os_proc_list_t tag8 = os_process_tag(8);
 
 static os_queue_t  q0;
 static os_queue_t  q1;
@@ -68,6 +68,7 @@ static void st_lock_mtx2_tm2() { os_mutex_lock(mtx2, 2); }
 static void st_lock_mtx2_tm5() { os_mutex_lock(mtx2, 5); }
 static void st_lock_mtx3() { os_mutex_lock(mtx3, os_WaitForever); }
 static void st_lock_mtx3_tm2() { os_mutex_lock(mtx3, 2); }
+static void st_lock_mtx3_tm5() { os_mutex_lock(mtx3, 5); }
 static void st_lock_mtx4() { os_mutex_lock(mtx4, os_WaitForever); }
 static void st_unlock_mtx1() { os_mutex_unlock(mtx1); }
 static void st_unlock_mtx2() { os_mutex_unlock(mtx2); }
@@ -83,6 +84,10 @@ static void st_empty() {}
 
 static void test_build(int arg)
 {
+    //test_build(3);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 5
+    //test_build(4);  //pr7 захват mtx3 с таймаутом 5; pr1 захват mtx2 с таймаутом 2
+    //test_build(5);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 2; ; pr3 захват mtx1 с таймаутом 2
+
     cmd(&q7, st_lock_mtx1);
     cmd(&q7, st_lock_mtx2);
     ASSERT(os_kernel.pr2prio[7] == 7);
@@ -93,7 +98,7 @@ static void test_build(int arg)
     cmd(&q5, st_lock_mtx2);
     ASSERT(os_kernel.pr2prio[7] == 5); ASSERT(os_kernel.prio2pr[5] == 7);
 
-    if (arg == 4)
+    if (arg == 4 || arg == 5)
         cmd(&q1, st_lock_mtx2_tm2);
     else if (arg == 3)
         cmd(&q1, st_lock_mtx2_tm5);
@@ -101,7 +106,7 @@ static void test_build(int arg)
         cmd(&q1, st_lock_mtx2);
     ASSERT(os_kernel.pr2prio[7] == 1);
 
-    if (arg == 4)
+    if (arg == 5)
         cmd(&q2, st_lock_mtx1_tm2);
     else
         cmd(&q2, st_lock_mtx1);
@@ -115,11 +120,12 @@ static void test_build(int arg)
 
     cmd(&q3, st_lock_mtx3);
     ASSERT(os_kernel.pr2prio[4] == 3); ASSERT(os_kernel.prio2pr[3] == 4);
-    ASSERT(os_kernel.pr2prio[3] == OS_DPRIO_STUB);
-    ASSERT(os_kernel.prio2pr[4] == OS_DPRIO_STUB);
+    ASSERT(os_kernel.uplink[3] == 4);
 
-    if (arg == 3 || arg == 4)
+    if (arg == 3 || arg == 5)
         cmd(&q7, st_lock_mtx3_tm2);
+    else if (arg == 4)
+        cmd(&q7, st_lock_mtx3_tm5);
     else
         cmd(&q7, st_lock_mtx3);
     ASSERT(os_kernel.pr2prio[4] == 1);
@@ -134,12 +140,13 @@ static void test_build(int arg)
 
     ASSERT(os_kernel.pr2prio[4] == 1);
     ASSERT(os_kernel.prio2pr[1] == 4);
-    ASSERT(os_kernel.prio2pr[4] == OS_DPRIO_STUB);
-    ASSERT(os_kernel.pr2prio[1] == OS_DPRIO_STUB);
-
-    ASSERT(os_kernel.pr2prio[3] == OS_DPRIO_STUB);
-    ASSERT(os_kernel.prio2pr[4] == OS_DPRIO_STUB);
-    ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);
+    ASSERT(os_kernel.active[4]);
+    ASSERT(os_kernel.uplink[1] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[2] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[5] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[6] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
 
     ASSERT(q4.ConsumersProcessMap == tag4);
     ASSERT(q4.ProducersProcessMap == 0);
@@ -162,9 +169,9 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx3->ProcessMap == (tag7|tag3));
     ASSERT(mtx3->owner == 4);
     ASSERT(mtx2->owner == 7);
-    ASSERT(os_kernel.pr2prio[4] == 3); ASSERT(os_kernel.prio2pr[3] == 4);
-    ASSERT(os_kernel.pr2prio[3] == OS_DPRIO_STUB); ASSERT(os_kernel.prio2pr[4] == OS_DPRIO_STUB);
-    ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);
+    ASSERT(os_kernel.active[4]);
+    ASSERT(os_kernel.uplink[3] == 4);
+    ASSERT(os_kernel.uplink[7] == 4);
 
     cmd(&q4, st_unlock_mtx3);
     ASSERT(mtx3->owner == 3);
@@ -195,6 +202,7 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx2->ProcessMap == tag5);
 
     printf("Test 5.1 finish\n");
+#endif
 
     //=============================================================================
     // Проверка терминации процесса на сложном дереве зависимостей
@@ -214,7 +222,6 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx4->ProcessMap == 0);
 
     printf("Test 5.2 finish\n");
-#endif
 
     //=================================================================================
     // Проверка таймаута os_mutex_lock на сложной структуре
@@ -223,7 +230,7 @@ static NORETURN void cb_proc8(void* arg)
     test_build(3);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 5
 
     ASSERT(os_kernel.pr2prio[4] == 1);
-    ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
     ASSERT(mtx1->owner == 7);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx3->owner == 4);
@@ -238,7 +245,7 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx2->ProcessMap == (tag1|tag5));
     ASSERT(mtx3->ProcessMap == (tag3));
     ASSERT(mtx4->ProcessMap == 0);
-    ASSERT(os_kernel.pr2prio[1] == 32);
+    ASSERT(os_kernel.uplink[1] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[7] == 1);
     ASSERT(mtx1->owner == 7);
     ASSERT(mtx2->owner == 7);
@@ -251,7 +258,7 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx3->ProcessMap == (tag3));
     ASSERT(mtx4->ProcessMap == 0);
     ASSERT(os_kernel.pr2prio[1] == 1);
-    ASSERT(os_kernel.pr2prio[2] == 32);
+    ASSERT(os_kernel.uplink[2] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[7] == 2);
     ASSERT(mtx1->owner == 7);
     ASSERT(mtx2->owner == 7);
@@ -274,14 +281,74 @@ static NORETURN void cb_proc8(void* arg)
     printf("Test 5.3 finish\n");
 
     //=================================================================================
-    // Проверка таймаута os_mutex_lock на сложной структуре. Одновременное срабатывание таймеров
+    // Проверка таймаута os_mutex_lock на сложной структуре
     printf("Test 5.4 start\n");
     restart_proc();
-    os_sleep(1);
-    test_build(4);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 2; ; pr3 захват mtx1 с таймаутом 2
+    test_build(4);  //pr7 захват mtx3 с таймаутом 5; pr1 захват mtx2 с таймаутом 2
 
     ASSERT(os_kernel.pr2prio[4] == 1);
-    ASSERT(os_kernel.pr2prio[7] == OS_DPRIO_STUB);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
+    ASSERT(mtx1->owner == 7);
+    ASSERT(mtx2->owner == 7);
+    ASSERT(mtx3->owner == 4);
+    ASSERT(mtx4->owner == 3);
+    ASSERT(mtx1->ProcessMap == (tag2|tag6));
+    ASSERT(mtx2->ProcessMap == (tag1|tag5));
+    ASSERT(mtx3->ProcessMap == (tag3|tag7));
+    ASSERT(mtx4->ProcessMap == 0);
+
+    os_sleep(3);
+    ASSERT(mtx1->ProcessMap == (tag2|tag6));
+    ASSERT(mtx2->ProcessMap == (tag5));
+    ASSERT(mtx3->ProcessMap == (tag3|tag7));
+    ASSERT(mtx4->ProcessMap == 0);
+    ASSERT(os_kernel.pr2prio[7] == 1);
+    ASSERT(os_kernel.active[1]);
+    ASSERT(os_kernel.uplink[2] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
+    ASSERT(os_kernel.pr2prio[4] == 2);
+    ASSERT(mtx1->owner == 7);
+    ASSERT(mtx2->owner == 7);
+    ASSERT(mtx3->owner == 4);
+    ASSERT(mtx4->owner == 3);
+
+    os_sleep(4);
+    ASSERT(mtx1->ProcessMap == (tag2|tag6));
+    ASSERT(mtx2->ProcessMap == (tag5));
+    ASSERT(mtx3->ProcessMap == (tag3));
+    ASSERT(mtx4->ProcessMap == 0);
+    ASSERT(os_kernel.pr2prio[1] == 1);
+    ASSERT(os_kernel.uplink[2] < OS_LINK_STUB);
+    ASSERT(os_kernel.pr2prio[7] == 2);
+    ASSERT(mtx1->owner == 7);
+    ASSERT(mtx2->owner == 7);
+    ASSERT(mtx3->owner == 4);
+    ASSERT(mtx4->owner == 3);
+
+    os_process_force_wake_up( os_get_process(2) );
+    ASSERT(mtx1->ProcessMap == (tag6));
+    ASSERT(mtx2->ProcessMap == (tag5));
+    ASSERT(mtx3->ProcessMap == (tag3));
+    ASSERT(mtx4->ProcessMap == 0);
+    ASSERT(os_kernel.pr2prio[1] == 1);
+    ASSERT(os_kernel.pr2prio[2] == 2);
+    ASSERT(os_kernel.pr2prio[7] == 5);
+    ASSERT(mtx1->owner == 7);
+    ASSERT(mtx2->owner == 7);
+    ASSERT(mtx3->owner == 4);
+    ASSERT(mtx4->owner == 3);
+
+    printf("Test 5.4 finish\n");
+
+    //=================================================================================
+    // Проверка таймаута os_mutex_lock на сложной структуре. Одновременное срабатывание таймеров
+    printf("Test 5.5 start\n");
+    restart_proc();
+    os_sleep(1);
+    test_build(5);  //pr7 захват mtx3 с таймаутом 2; pr1 захват mtx2 с таймаутом 2; ; pr3 захват mtx1 с таймаутом 2
+
+    ASSERT(os_kernel.pr2prio[4] == 1);
+    ASSERT(os_kernel.uplink[7] < OS_LINK_STUB);
     ASSERT(mtx1->owner == 7);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx3->owner == 4);
@@ -304,7 +371,7 @@ static NORETURN void cb_proc8(void* arg)
     ASSERT(mtx3->owner == 4);
     ASSERT(mtx4->owner == 3);
 
-    printf("Test 5.4 finish\n");
+    printf("Test 5.5 finish\n");
     printf("Stop\n");
 
     //=================================================================================

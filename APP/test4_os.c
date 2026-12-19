@@ -8,14 +8,14 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 
 
-static proc_list_t prio0 = os_process_tag(0);
-static proc_list_t prio1 = os_process_tag(1);
-static proc_list_t prio2 = os_process_tag(2);
-static proc_list_t prio3 = os_process_tag(3);
-static proc_list_t prio4 = os_process_tag(4);
-static proc_list_t prio5 = os_process_tag(5);
-static proc_list_t prio6 = os_process_tag(6);
-static proc_list_t prio7 = os_process_tag(7);
+static os_proc_list_t prio0 = os_process_tag(0);
+static os_proc_list_t prio1 = os_process_tag(1);
+static os_proc_list_t prio2 = os_process_tag(2);
+static os_proc_list_t prio3 = os_process_tag(3);
+static os_proc_list_t prio4 = os_process_tag(4);
+static os_proc_list_t prio5 = os_process_tag(5);
+static os_proc_list_t prio6 = os_process_tag(6);
+static os_proc_list_t prio7 = os_process_tag(7);
 
 static os_queue_t  q0;
 static os_queue_t  q1;
@@ -66,6 +66,7 @@ static NORETURN void cb_proc6(void* arg)
 {
     os_sleep(5);
 
+#if (1)
     //проверка завершения процесса
     printf("Test 4.0 start\n");
     os_process_terminate(os_get_process(3));
@@ -77,8 +78,9 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q5, st_terminate0);
     os_process_start(os_get_process(0));
     printf("Test 4.0 finish\n");
+#endif
 
- if(1) {
+#if (1)
     printf("Test 4.1 start\n" "Simple test abort 3\n");
 
     cmd(&q3, st_sleep_2s);
@@ -88,23 +90,24 @@ static NORETURN void cb_proc6(void* arg)
 
     os_process_terminate(os_get_process(3));
     ASSERT(os_kernel.pr2prio[3] == 3);
-    ASSERT(os_get_process(3)->flag == 0);
+    ASSERT(os_kernel.active[3] == 0);
     ASSERT((os_kernel.dReadyMap & prio3) == 0);
     ASSERT((os_kernel.timerMap & prio3) == 0);
     ASSERT(q3.ConsumersProcessMap == 0);
     ASSERT(q3.ProducersProcessMap == 0);
 
     os_process_start(os_get_process(3));
-    ASSERT(os_get_process(3)->flag == OS_FLAG_ACTIVE);
+    ASSERT(os_kernel.active[3] == 1);
 
     printf("Test 4.1 finish\n");
- }
+#endif
+
     //=======================================================================================
     printf("Test 4.2 start\n" "Change priority 5<->0; abort 3\n");
     cmd(&q5, st_lock_mtx1);
     cmd(&q0, st_lock_mtx1);
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32); ASSERT(os_kernel.prio2pr[5] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
 
     cmd(&q3, st_sleep_2s);
     ASSERT(os_kernel.pr2prio[3] == 3);
@@ -113,15 +116,15 @@ static NORETURN void cb_proc6(void* arg)
 
     os_process_terminate(os_get_process(3));
     ASSERT(os_kernel.pr2prio[5] == 0);  ASSERT(os_kernel.prio2pr[0] == 5);
-    ASSERT(os_kernel.pr2prio[0] == 32); ASSERT(os_kernel.prio2pr[5] == 32);
-    ASSERT(os_get_process(3)->flag == 0);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
+    ASSERT(os_kernel.active[3] == 0);
     ASSERT((os_kernel.dReadyMap & prio3) == 0);
     ASSERT((os_kernel.timerMap & prio3) == 0);
     ASSERT(q3.ConsumersProcessMap == 0);
     ASSERT(q3.ProducersProcessMap == 0);
 
     os_process_start(os_get_process(3));
-    ASSERT(os_get_process(3)->flag == OS_FLAG_ACTIVE);
+    ASSERT(os_kernel.active[3] == 1);
 
     //Тест с подводным камнем.
     // Здесь нельзя команду st_terminate3 исполнить через процесс 0
@@ -129,21 +132,20 @@ static NORETURN void cb_proc6(void* arg)
     // Исполним команду через процесс 2
     cmd(&q2, st_terminate3);
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
-    ASSERT(os_get_process(3)->flag == 0);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
+    ASSERT(os_kernel.active[3] == 0);
     ASSERT((os_kernel.dReadyMap & prio3) == 0);
     ASSERT((os_kernel.timerMap & prio3) == 0);
     ASSERT(q3.ConsumersProcessMap == 0);
     ASSERT(q3.ProducersProcessMap == 0);
 
     os_process_start(os_get_process(3));
-    ASSERT(os_get_process(3)->flag == OS_FLAG_ACTIVE);
-
+    ASSERT(os_kernel.active[3] == 1);
 
     printf("Test 4.2 finish\n");
     //Внимание, здесь процессы 0,5 висят на mtx1(owner==5) с подменой приоритетов
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
 
     //=======================================================================================
     printf("Test 4.3 start\n" "Change priority 5<->0; pr7 lock mtx2; abort 7\n");
@@ -153,14 +155,14 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q7, st_lock_mtx2);
     os_sleep(1);
     ASSERT(os_kernel.pr2prio[5] == 0); //owner mtx1
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx2->count == 2);
 
-    ASSERT(os_get_process(7)->flag == OS_FLAG_ACTIVE);
+    ASSERT(os_kernel.active[7] == 1);
     os_process_terminate(os_get_process(7));
-    ASSERT(os_get_process(7)->flag == 0);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(os_kernel.active[7] == 0);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     os_process_start(os_get_process(7));
 
     printf("Test 4.3 finish\n");
@@ -173,22 +175,22 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q7, st_lock_mtx2);
     os_sleep(1);
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx2->count == 2);
 
     cmd(&q3, st_lock_mtx2);
     ASSERT(os_kernel.pr2prio[7] == 3);
-    ASSERT(os_kernel.pr2prio[3] == 32);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
 
     os_process_terminate(os_get_process(3));
-    ASSERT(os_get_process(3)->flag == 0);
+    ASSERT(os_kernel.active[3] == 0);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx2->count == 2);
     ASSERT(os_kernel.pr2prio[7] == 7);
     ASSERT(os_kernel.pr2prio[3] == 3);
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
 
     os_process_start(os_get_process(3));
 
@@ -199,22 +201,22 @@ static NORETURN void cb_proc6(void* arg)
     printf("Test 4.5 start\n" "Change priority 5<->0; pr7 lock mtx2; abort 7\n");
 
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
     ASSERT(mtx2->owner == 7);
     ASSERT(mtx2->count == 2);
 
     cmd(&q3, st_lock_mtx2);
     ASSERT(os_kernel.pr2prio[7] == 3);
-    ASSERT(os_kernel.pr2prio[3] == 32);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
 
     os_process_terminate(os_get_process(7));
-    ASSERT(os_get_process(7)->flag == 0);
+    ASSERT(os_kernel.active[7] == 0);
     ASSERT(mtx2->owner == 3);
     ASSERT(mtx2->count == 1);
     ASSERT(os_kernel.pr2prio[7] == 7);
     ASSERT(os_kernel.pr2prio[3] == 3);
     ASSERT(os_kernel.pr2prio[5] == 0);
-    ASSERT(os_kernel.pr2prio[0] == 32);
+    ASSERT(os_kernel.uplink[0] < OS_LINK_STUB);
 
     os_process_start(os_get_process(7));
 

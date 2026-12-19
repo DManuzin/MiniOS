@@ -18,14 +18,14 @@
 
 //--------------------  IDLE process  -----------------
 #define OS_PROCESS_IDLE_ID             OS_PROCESS_COUNT
-#define OS_PROCESS_IDLE_STACK          OS_ALIGN_SIZE(200)
+#define OS_PROCESS_IDLE_STACK          OS_STACK_ALIGN_SIZE(200)
 
 //-----------------------------------------------------
 //
 //             os config
 //
 
-#define OS_DEBUG_ENABLE               0U
+#define OS_DEBUG_ENABLE               1U
 #define OS_PROCESS_RESTART_ENABLE     1U
 
 //контроль утечки процессов.

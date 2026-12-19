@@ -15,14 +15,14 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 
 
-static proc_list_t prio0 = os_process_tag(0);
-static proc_list_t prio1 = os_process_tag(1);
-static proc_list_t prio2 = os_process_tag(2);
-static proc_list_t prio3 = os_process_tag(3);
-static proc_list_t prio4 = os_process_tag(4);
-static proc_list_t prio5 = os_process_tag(5);
-static proc_list_t prio6 = os_process_tag(6);
-static proc_list_t prio7 = os_process_tag(7);
+static os_proc_list_t prio0 = os_process_tag(0);
+static os_proc_list_t prio1 = os_process_tag(1);
+static os_proc_list_t prio2 = os_process_tag(2);
+static os_proc_list_t prio3 = os_process_tag(3);
+static os_proc_list_t prio4 = os_process_tag(4);
+static os_proc_list_t prio5 = os_process_tag(5);
+static os_proc_list_t prio6 = os_process_tag(6);
+static os_proc_list_t prio7 = os_process_tag(7);
 
 static os_queue_t  q0;
 static os_queue_t  q1;
@@ -80,8 +80,8 @@ static NORETURN void cb_proc6(void* v)
     cmd(&q4, st_unlock_mtx1);
     cmd(&q3, st_unlock_mtx2);
     cmd(&q4, st_unlock_mtx1);
-    ASSERT(mtx1->owner == INVALID_PROCESS_ID);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx1->owner == OS_INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[3] == 3);
     ASSERT(os_kernel.pr2prio[4] == 4);
     printf("Test 1.1 finish\n");
@@ -94,7 +94,7 @@ static NORETURN void cb_proc6(void* v)
 
     cmd(&q5, st_lock_mtx1);
     ASSERT(mtx1->owner == 4);
-    ASSERT(os_kernel.pr2prio[5] == 32);
+    ASSERT(os_kernel.uplink[5] == 4);
 
     cmd(&q4, st_unlock_mtx1);
     ASSERT(mtx1->owner == 5);
@@ -102,7 +102,7 @@ static NORETURN void cb_proc6(void* v)
     ASSERT(os_kernel.pr2prio[5] == 5);
 
     cmd(&q5, st_unlock_mtx1);
-    ASSERT(mtx1->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx1->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[4] == 4);
     ASSERT(os_kernel.pr2prio[5] == 5);
     printf("Test 1.2 finish\n");
@@ -115,7 +115,7 @@ static NORETURN void cb_proc6(void* v)
     cmd(&q3, st_lock_mtx1);   //5 должен перескочить на 3 приоритет
     ASSERT(os_kernel.pr2prio[5] == 3);
     ASSERT(mtx1->owner == 5);
-    ASSERT(os_kernel.pr2prio[3] == 32);
+    ASSERT(os_kernel.uplink[3] == 5);
 
     cmd(&q5, st_unlock_mtx1);
     ASSERT(os_kernel.pr2prio[3] == 3);
@@ -123,7 +123,7 @@ static NORETURN void cb_proc6(void* v)
     ASSERT(mtx1->owner == 3);
 
     cmd(&q3, st_unlock_mtx1);
-    ASSERT(mtx1->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx1->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[3] == 3);
     ASSERT(os_kernel.pr2prio[5] == 5);
     printf("Test 1.3 finish\n");

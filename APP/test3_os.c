@@ -8,14 +8,14 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 
 
-static proc_list_t prio0 = os_process_tag(0);
-static proc_list_t prio1 = os_process_tag(1);
-static proc_list_t prio2 = os_process_tag(2);
-static proc_list_t prio3 = os_process_tag(3);
-static proc_list_t prio4 = os_process_tag(4);
-static proc_list_t prio5 = os_process_tag(5);
-static proc_list_t prio6 = os_process_tag(6);
-static proc_list_t prio7 = os_process_tag(7);
+static os_proc_list_t prio0 = os_process_tag(0);
+static os_proc_list_t prio1 = os_process_tag(1);
+static os_proc_list_t prio2 = os_process_tag(2);
+static os_proc_list_t prio3 = os_process_tag(3);
+static os_proc_list_t prio4 = os_process_tag(4);
+static os_proc_list_t prio5 = os_process_tag(5);
+static os_proc_list_t prio6 = os_process_tag(6);
+static os_proc_list_t prio7 = os_process_tag(7);
 
 static os_queue_t  q0;
 static os_queue_t  q1;
@@ -66,7 +66,7 @@ static NORETURN void cb_proc6(void* arg)
     printf("Test 3.1 start\n");
 
     cmd(&q7, st_lock_mtx2);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[5] == 5);
     ASSERT(os_kernel.pr2prio[7] == 7);
     printf("  pr7 query lock mtx2 (process7 blocked 5,6)\n");
@@ -80,12 +80,12 @@ static NORETURN void cb_proc6(void* arg)
     os_sleep(1);
     ASSERT(mtx2->owner == 5);
     ASSERT(os_kernel.pr2prio[5] == 5);
-    ASSERT(os_kernel.pr2prio[7] == 32);
+    ASSERT(os_kernel.uplink[7] == 5);
     ASSERT( mtx2->ProcessMap == os_process_tag(7) );
     printf("  sleep(1) work pr7 add to mtx2->ProcessMap\n");
 
     cmd(&q5, st_unlock_mtx2);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[5] == 5);
     ASSERT(os_kernel.pr2prio[7] == 7);
     ASSERT(mtx2->ProcessMap == 0);
@@ -101,7 +101,7 @@ static NORETURN void cb_proc6(void* arg)
 
     cmd(&q5, st_lock_mtx2);
     ASSERT(mtx2->owner == 7);
-    ASSERT(os_kernel.pr2prio[5] == 32);
+    ASSERT(os_kernel.uplink[5] == 7);
     ASSERT(os_kernel.pr2prio[7] == 5);
     ASSERT( mtx2->ProcessMap == os_process_tag(5) );
     printf("  pr5 query lock mtx2 -> mtx2 locked pr7. change priority\n");
@@ -115,7 +115,7 @@ static NORETURN void cb_proc6(void* arg)
     printf("  pr7 unlock mtx2-> dprio(7)==5 executed immediately, schedule and mtx2 lock pr5\n");
 
     cmd(&q5, st_unlock_mtx2);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[5] == 5);
     ASSERT(os_kernel.pr2prio[7] == 7);
     printf("  pr5 unlock mtx2\n");
@@ -134,7 +134,7 @@ static NORETURN void cb_proc6(void* arg)
 
     cmd(&q4, st_lock_mtx2);  //подмена приоритета, 4 переходит в ожидание
     ASSERT(mtx2->owner == 5);
-    ASSERT(os_kernel.pr2prio[4] == 32);
+    ASSERT(os_kernel.uplink[4] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[5] == 4);
     ASSERT( mtx2->ProcessMap == prio4 );
     printf("  pr4 wait lock mtx2, revert prio 4 <-> 5\n");
@@ -149,7 +149,7 @@ static NORETURN void cb_proc6(void* arg)
     printf("  pr4 wake up, resotre prio 4,5\n");
 
     cmd(&q5, st_unlock_mtx2);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[4] == 4);
     ASSERT(os_kernel.pr2prio[5] == 5);
     printf("  pr5 unlock mtx2\n");
@@ -171,14 +171,14 @@ static NORETURN void cb_proc6(void* arg)
 
     cmd(&q4, st_lock_mtx2); //подмена приор
     ASSERT(mtx2->owner == 5);
-    ASSERT(os_kernel.pr2prio[4] == 32);
+    ASSERT(os_kernel.uplink[4] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[5] == 4);
     printf("  pr4 unlock mtx2\n");
 
     cmd(&q3, st_lock_mtx2);  //подмена приор
     ASSERT(mtx2->owner == 5);
-    ASSERT(os_kernel.pr2prio[3] == 32);
-    ASSERT(os_kernel.pr2prio[4] == 32);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[4] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[5] == 3);
     ASSERT( mtx2->ProcessMap == (prio4|prio3) );
     printf("  pr4 wait lock mtx2, revert prio\n");
@@ -186,22 +186,22 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q1, st_wake_up3);
     ASSERT(mtx2->owner == 5);
     ASSERT(os_kernel.pr2prio[3] == 3);
-    ASSERT(os_kernel.pr2prio[4] == 32);
+    ASSERT(os_kernel.uplink[4] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[5] == 4);
     ASSERT( mtx2->ProcessMap == prio4 );
     printf("  pr4 wake up, resotre prio\n");
 
     cmd(&q3, st_lock_mtx2);  //восстановить блокировку на 3
     ASSERT(mtx2->owner == 5);
-    ASSERT(os_kernel.pr2prio[3] == 32);
-    ASSERT(os_kernel.pr2prio[4] == 32);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
+    ASSERT(os_kernel.uplink[4] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[5] == 3);
     ASSERT( mtx2->ProcessMap == (prio4|prio3) );
     printf("  pr4 wait lock mtx2, revert prio 4\n");
 
     cmd(&q1, st_wake_up4);
     ASSERT(mtx2->owner == 5);
-    ASSERT(os_kernel.pr2prio[3] == 32);
+    ASSERT(os_kernel.uplink[3] < OS_LINK_STUB);
     ASSERT(os_kernel.pr2prio[4] == 4);
     ASSERT(os_kernel.pr2prio[5] == 3);
     ASSERT( mtx2->ProcessMap == prio3 );
@@ -210,7 +210,7 @@ static NORETURN void cb_proc6(void* arg)
     cmd(&q5, st_unlock_mtx2);
     ASSERT(mtx2->owner == 3);
     cmd(&q3, st_unlock_mtx2);
-    ASSERT(mtx2->owner == INVALID_PROCESS_ID);
+    ASSERT(mtx2->owner == OS_INVALID_PROCESS_ID);
     ASSERT(os_kernel.pr2prio[3] == 3);
     ASSERT(os_kernel.pr2prio[4] == 4);
     ASSERT(os_kernel.pr2prio[5] == 5);

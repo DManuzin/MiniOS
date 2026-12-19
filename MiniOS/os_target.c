@@ -1,4 +1,5 @@
 #include <os_process.h>
+#include <stddef.h>
 
 
 #if OS_DEBUG_ENABLE == 1
@@ -24,16 +25,16 @@ const struct TDebugSupportInfo DebugInfo =
 // os_process
 extern void os_internal_execute(void*);
 
-void os_init_stack_frame(stack_item_t** Stack, stack_item_t* const StackBegin)
+void os_init_stack_frame(os_stack_item_t** Stack, os_stack_item_t* const StackBegin)
 {
-	stack_item_t* StackPointer;
+	os_stack_item_t* StackPointer;
 	StackPointer = *Stack;
 
     // ARM Architecture Procedure Call Standard [AAPCS] requires 8-byte stack alignment:
-    StackPointer = (stack_item_t*)((uintptr_t)(StackPointer) & 0xFFFFFFF8ul);
+    StackPointer = (os_stack_item_t*)((uintptr_t)(StackPointer) & 0xFFFFFFF8ul);
 
     *(--StackPointer)  = 0x01000000ul;         // xPSR
-    *(--StackPointer)  = (stack_item_t)os_internal_execute; // Entry Point
+    *(--StackPointer)  = (os_stack_item_t)os_internal_execute; // Entry Point
 #if (defined __SOFTFP__)                       // core without FPU
     StackPointer -= 14;                        // emulate "push LR,R12,R3,R2,R1,R0,R11-R4"
     StackPointer[8] = 0;
@@ -50,10 +51,10 @@ void os_init_stack_frame(stack_item_t** Stack, stack_item_t* const StackBegin)
     *Stack = StackPointer; // saved final stack pointer
 
 #if OS_DEBUG_ENABLE == 1
-    *(StackPointer)  = (stack_item_t)(&DebugInfo); // dummy load to keep 'DebugInfo' in output binary
+    *(StackPointer)  = (os_stack_item_t)(&DebugInfo); // dummy load to keep 'DebugInfo' in output binary
 
-    for (stack_item_t* pDst = StackBegin; pDst < StackPointer; pDst++)
-        *pDst = os_STACK_DEFAULT_PATTERN;
+    for (os_stack_item_t* pDst = StackBegin; pDst < StackPointer; pDst++)
+        *pDst = OS_STACK_DEFAULT_PATTERN;
 #endif
 }
 
@@ -115,7 +116,7 @@ void UNLOCK_SYSTEM_TIMER() { SysTickRegisters->CTRL |= NVIC_ST_CTRL_INTEN; }
  *              c) Enable interrupts (tasks will run with interrupts enabled);
  *              d) Jump to entry point of the highest priority process.
  */
-NORETURN void os_internal_start(stack_item_t *sp)
+NORETURN void os_internal_start(os_stack_item_t *sp)
 {
     // Set PendSV lowest priority value
 #if (defined SHP3_WORD_ACCESS)
@@ -156,7 +157,7 @@ NORETURN void os_internal_start(stack_item_t *sp)
 
 void os_internal_sched()
 {
-    proc_id_t next;
+    os_proc_id_t next;
     next = (os_kernel.SVisorMap) ? os_highest_prio(os_kernel.SVisorMap)
                                  : os_kernel.prio2pr[os_highest_prio(os_kernel.dReadyMap)];
     OS_ASSERT(next <= OS_PROCESS_COUNT);

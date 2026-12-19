@@ -4,12 +4,12 @@
 #include <stdio.h>
 
 
-extern void os_init_stack_frame(stack_item_t** Stack, stack_item_t* const StackBegin);
+extern void os_init_stack_frame(os_stack_item_t** Stack, os_stack_item_t* const StackBegin);
 
 static void system_timer_stub() { }
 
 os_kernel_t os_kernel = {
-		  .CurProcessID         = INVALID_PROCESS_ID
+		  .CurProcessID         = OS_INVALID_PROCESS_ID
 		, .ISR_NestCount        = 1                                   // set 1 for blocked os_sched_isr
 		, .dReadyMap            = os_process_tag(OS_PROCESS_IDLE_ID)  // set IDEL_process_tag
 		, .cb_system_timer      = &system_timer_stub
@@ -18,9 +18,9 @@ os_kernel_t os_kernel = {
 os_process_t            os_process_tbl [OS_PROCESS_COUNT + 1];
 
 //---------------------------------------------------------------------------------------
-os_process_t* os_process_ctor(proc_id_t pr, void* stackArr, stack_size_t stackSz, cb_process_t exec, const char* name)
+os_process_t* os_process_ctor(os_proc_id_t pr, void* stackArr, os_stack_size_t stackSz, os_cb_process_t exec, const char* name)
 {
-    OS_ASSERT(stackSz == OS_ALIGN_SIZE(stackSz));
+    OS_ASSERT(stackSz == OS_STACK_ALIGN_SIZE(stackSz));
     OS_ASSERT(pr < OS_PROCESS_COUNT + 1);
 
     if (stackArr == NULL) {
@@ -35,14 +35,14 @@ os_process_t* os_process_ctor(proc_id_t pr, void* stackArr, stack_size_t stackSz
     CritSect_t cs = CritSect_enter();
     {
         OS_ASSERT(p->StackPool == NULL);
-        OS_ASSERT(p->proc_id == pr);
-
-        os_kernel.pr2prio[pr] = pr;
+        os_kernel.proc_exec[pr] = exec;
         os_kernel.prio2pr[pr] = pr;
-        os_kernel.process_exec[pr] = exec;
+        os_kernel.pr2prio[pr] = pr;
+        os_kernel.uplink[pr] = OS_LINK_STUB;
+        p->proc_id = pr;
         p->name = name;
         p->StackPool = stackArr;
-        p->StackSize = stackSz / sizeof(stack_item_t);
+        p->StackSize = stackSz / sizeof(os_stack_item_t);
         p->StackPointer = p->StackPool + p->StackSize;
         os_init_stack_frame(&p->StackPointer, p->StackPool);
     }
@@ -53,10 +53,10 @@ os_process_t* os_process_ctor(proc_id_t pr, void* stackArr, stack_size_t stackSz
 
 NORETURN void os_internal_execute(void* arg)
 {
-    proc_id_t pr = os_cur_process_id();
-    cb_process_t exec = os_kernel.process_exec[pr];
+    os_proc_id_t pr = os_cur_process_id();
+    os_cb_process_t exec = os_kernel.proc_exec[pr];
     OS_ASSERT (exec != NULL);
-    os_get_process(pr)->flag = OS_FLAG_ACTIVE;
+    os_kernel.active[pr] = 1;
     (*exec)(arg);
     Error_Handler();
 }
@@ -77,7 +77,7 @@ INLINE uint32_t* get_pc_proc() {
 
 static void os_proc_leak_control()
 {
-    for (proc_id_t pr = 0; pr < OS_PROCESS_COUNT; pr++)
+    for (os_proc_id_t pr = 0; pr < OS_PROCESS_COUNT; pr++)
     {
         if (os_kernel.process_leak[pr] == 0) continue;
         if (--os_kernel.process_leak[pr]) continue;
@@ -119,11 +119,11 @@ void SysTick_Handler()
 
 //------------------------------------------------------------------------------
 #if OS_DEBUG_ENABLE == 1
-size_t os_process_stack_slack(os_process_t* const p)
+uint16_t os_process_stack_slack(os_process_t* const p)
 {
-     size_t slack = 0;
-     const stack_item_t * Stack = p->StackPool;
-     while (*Stack++ == os_STACK_DEFAULT_PATTERN)
+    uint16_t slack = 0;
+     const os_stack_item_t * Stack = p->StackPool;
+     while (*Stack++ == OS_STACK_DEFAULT_PATTERN)
          slack++;
      return slack;
 }
@@ -137,7 +137,7 @@ size_t os_process_stack_slack(os_process_t* const p)
 //
 static uint8_t stackIdle [OS_PROCESS_IDLE_STACK];
 
-NORETURN static void cb_idle(void* arg)
+static void cb_idle(void* arg)
 {
     for (;;) {
     #if OS_IDLE_HOOK_ENABLE == 1
@@ -146,12 +146,18 @@ NORETURN static void cb_idle(void* arg)
     }
 }
 
-void os_run(proc_id_t pr_start)
+void os_run(os_proc_id_t pr_start)
 {
-    extern NORETURN void os_internal_start(stack_item_t *sp);
+    extern NORETURN void os_internal_start(os_stack_item_t *sp);
 
     OS_ASSERT( !os_is_running() );
     OS_ASSERT( READ_BIT(os_kernel.dReadyMap, os_process_tag(OS_PROCESS_IDLE_ID)) ); //check IDLE proces is active
+
+    for (int n = 0; n < OS_PROCESS_COUNT; n++) {
+        if (os_get_process(n)->StackPool == NULL) {
+            os_get_process(n)->proc_id = n;
+        }
+    }
 
     os_process_ctor(OS_PROCESS_IDLE_ID, stackIdle, sizeof(stackIdle), cb_idle, "IDLE");
 
@@ -160,7 +166,7 @@ void os_run(proc_id_t pr_start)
         os_kernel.dReadyMap |= os_process_tag(pr_start);
     }
 
-    proc_id_t pr = os_highest_prio(os_kernel.dReadyMap);
+    os_proc_id_t pr = os_highest_prio(os_kernel.dReadyMap);
     OS_ASSERT( pr < OS_PROCESS_IDLE_ID );  //some user process must be active
     os_kernel.CurProcessID = pr;
     os_kernel.ISR_NestCount = 0;
@@ -168,14 +174,14 @@ void os_run(proc_id_t pr_start)
 #if (OS_PROCESS_LEAK > 0)
     os_kernel.process_leak[pr] = OS_PROCESS_LEAK;
 #endif
-    stack_item_t *sp = os_get_process(pr)->StackPointer;
+    os_stack_item_t *sp = os_get_process(pr)->StackPointer;
     os_internal_start(sp);
 }
 
-stack_item_t* os_context_switch_hook(stack_item_t* sp)
+os_stack_item_t* os_context_switch_hook(os_stack_item_t* sp)
 {
     os_cur_process()->StackPointer = sp;
-    OS_ASSERT(*os_cur_process()->StackPool == os_STACK_DEFAULT_PATTERN); //stack overflow
+    OS_ASSERT(*os_cur_process()->StackPool == OS_STACK_DEFAULT_PATTERN); //stack overflow
     os_kernel.CurProcessID = os_kernel.SchedProcessID;
 #if (OS_PROCESS_LEAK > 0)
     os_kernel.process_leak[os_kernel.CurProcessID] = OS_PROCESS_LEAK;
@@ -196,21 +202,22 @@ stack_item_t* os_context_switch_hook(stack_item_t* sp)
     /*
      *  os_process_terminate()  описание выполнения.
      *
-     *  1) для убиваемого процесса сбрасывает флаг OS_FLAG_ACTIVE и переходим в режим супервизора
+     *  1) для убиваемого процесса сбрасываем флаг OS_FLAG_ACTIVE и переходим в режим супервизора
      *
      *  2) возобновиться выполнение процесса os_service_co_await() в контексте убиваемого процесса.
      *     Если флаг OS_FLAG_ACTIVE не устанвлен, значит процесс в режиме завершения работы (return value OS_ERR_ABORT).
      *
      *     после os_process_co_await сервис должен выполнить необходимые действия связанные с прерыванием ожидания.
-     *     Суть действий - подготовить убиваемый процесс к восстановлению его нормального приоритета.
-     *     Мутекс вычеркивает убиваемый процесс из дерева ожиданий.
-     *     Остальные сервисы не выполняют действий, так приоритет не менялся.
+     *     Суть действий - выполнить необходимый clean up и восстановить нормальный приоритет процесса.
+     *     Мутекс пересчитывает приоритеты для поддеревьев.
+     *     Остальные сервисы не выполняют действий, так как приоритет не меняли.
      *
      *   3) вызываем os_service_finaly_err(err)
-     *      Выполняется общий код обработки ошибки co_await
+     *      Выполняется общий код обработки ошибки os_service_co_await.
+     *      В частности, освобожение ресурсов удерживаемых процессом и вызов s_shutdown
      *
-     *   4) В случая OS_ERR_ABORT будет вызвана процедура os_process_shutdown()
-     *      Она выполнит освобождение ресурсов, приведет процесс к исходному состоянию и завершит.
+     *   4) os_process_shutdown()
+     *      Приведет процесс к исходному состоянию и завершит.
      *
      *      os_process_shutdown() специфицирована как NORETUR.
      *      Бит процесса сброшен в dReadyMap и вызывается os_shceduler().
@@ -223,46 +230,34 @@ stack_item_t* os_context_switch_hook(stack_item_t* sp)
         //Поэтому процесс не может удалить сам себя.
         //Можно решить на прикладном уровне, запустить отдельный процесс который будет обрабатывать запросы на удалене
 
+        os_proc_id_t pr = p->proc_id;
         CritSect_t cs = CritSect_enter();
-        if (READ_BIT(p->flag, OS_FLAG_ACTIVE) == 0) {
+        if (!os_kernel.active[pr]) {
             CritSect_leave(cs);
             return;
         }
-        if (p->proc_id == os_cur_process_id()) {
+        if (pr == os_cur_process_id()) {
             OS_ASSERT(0); //процесс не может убить сам себя.
             Error_Handler();
         }
-        CLEAR_BIT(p->flag, OS_FLAG_ACTIVE);
-        SET_BIT(os_kernel.SVisorMap, os_process_tag(p->proc_id));
+        os_kernel.active[pr] = 0;
+        SET_BIT(os_kernel.SVisorMap, os_process_tag(pr));
         os_scheduler();
-        CritSect_leave(cs);
-        //процесс выполнился и зачистил себя.
-
-        OS_ASSERT( os_kernel.pr2prio[p->proc_id] == p->proc_id );
-        OS_ASSERT( os_kernel.prio2pr[p->proc_id] == p->proc_id );
-        OS_ASSERT( READ_BIT(os_kernel.dReadyMap, os_process_tag(p->proc_id)) == 0 );
-        OS_ASSERT( READ_BIT(os_kernel.timerMap, os_process_tag(p->proc_id)) == 0 );
-        OS_ASSERT( os_kernel.serv[p->proc_id].all == 0 );
-        OS_ASSERT( p->flag == 0 );
     #if (OS_PROCESS_LEAK > 0)
-        os_kernel.process_leak[p->proc_id] = 0;
+        os_kernel.process_leak[pr] = 0;
     #endif
+        CritSect_leave(cs);
+
+        //процесс выполнился и зачистил себя.
+        OS_ASSERT( os_kernel.pr2prio[pr] == pr);
+        OS_ASSERT( os_kernel.prio2pr[pr] == pr);
+        OS_ASSERT( os_kernel.uplink[pr] == OS_LINK_STUB );
+        OS_ASSERT( READ_BIT(os_kernel.dReadyMap, os_process_tag(pr)) == 0 );
+        OS_ASSERT( READ_BIT(os_kernel.timerMap, os_process_tag(pr)) == 0 );
+        OS_ASSERT( os_kernel.proc_serv[pr].all == 0 );
+
         p->StackPointer = p->StackPool + p->StackSize;
         os_init_stack_frame(&(p->StackPointer), p->StackPool);
     }
 
 #endif
-
-
-void os_process_module_()
-{
-    static int fl_ctor = 0;
-    if (fl_ctor == 0) {
-        fl_ctor = 1;
-        for (int n = 0; n < OS_PROCESS_COUNT + 1; n++) {
-            os_kernel.pr2prio[n] = OS_DPRIO_STUB;
-            os_kernel.prio2pr[n] = OS_DPRIO_STUB;
-            os_get_process(n)->proc_id = n;
-        }
-    }
-}
